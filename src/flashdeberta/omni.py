@@ -130,8 +130,9 @@ _FLASH_CLASSES = {}
 
 def _flash_class(cls):
     if cls not in _FLASH_CLASSES:
-        flash = type("Flash" + cls.__name__, (_MIXINS[cls.__name__], cls), {"_flash_original": cls})
-        flash.__module__ = cls.__module__
+        # same name, module and qualname as the original, so save_pretrained writes a plain OmniDeBERTa checkpoint
+        flash = type(cls.__name__, (_MIXINS[cls.__name__], cls), {"_flash_original": cls})
+        flash.__module__, flash.__qualname__ = cls.__module__, cls.__qualname__
         _share_output_recording(cls, flash)
         _FLASH_CLASSES[cls] = flash
     return _FLASH_CLASSES[cls]
@@ -157,13 +158,18 @@ def flashify(model: nn.Module) -> nn.Module:
     for module in model.modules():
         cls = type(module)
         if "_flash_original" in cls.__dict__:
-            found |= cls.__name__ == "FlashOmniDebertaModel"
+            found |= cls.__name__ == "OmniDebertaModel"
         elif cls.__name__ in _MIXINS:
             module.__class__ = _flash_class(cls)
             found |= cls.__name__ == "OmniDebertaModel"
     if not found:
         raise ValueError("No OmniDebertaModel found in the given model")
     return model
+
+
+def is_flash(model: nn.Module) -> bool:
+    """Whether ``model`` contains an OmniDeBERTa encoder switched by ``flashify``."""
+    return any("_flash_original" in type(module).__dict__ for module in model.modules())
 
 
 def unflashify(model: nn.Module) -> nn.Module:
@@ -229,6 +235,7 @@ class FlashOmniDebertaForImageSegmentation(_FlashOmniDebertaLoader):
 __all__ = [
     "flashify",
     "unflashify",
+    "is_flash",
     "FlashOmniDebertaModel",
     "FlashOmniDebertaForMaskedLM",
     "FlashOmniDebertaForReplacedTokenDetection",

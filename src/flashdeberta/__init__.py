@@ -12,6 +12,7 @@ from .packing import PackedBatch, PaddedBatch, pack_inputs, packed_capacity
 from .omni import (
     flashify,
     unflashify,
+    is_flash,
     FlashOmniDebertaModel,
     FlashOmniDebertaForMaskedLM,
     FlashOmniDebertaForReplacedTokenDetection,
@@ -36,6 +37,7 @@ __all__ = [
     "FlashDebertaV2ForMaskedLmTraining",
     "flashify",
     "unflashify",
+    "is_flash",
     "FlashOmniDebertaModel",
     "FlashOmniDebertaForMaskedLM",
     "FlashOmniDebertaForReplacedTokenDetection",

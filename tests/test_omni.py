@@ -6,7 +6,7 @@ import torch
 pytestmark = pytest.mark.skipif(not torch.cuda.is_available(), reason="requires CUDA")
 
 transformers = pytest.importorskip("transformers")
-from flashdeberta import flashify, unflashify  # noqa: E402
+from flashdeberta import flashify, is_flash, unflashify  # noqa: E402
 
 REPO = "knowledgator/OmniDeBERTa-100M-A30M-Embedder"
 
@@ -97,13 +97,13 @@ def test_hidden_states_and_unflashify(processor):
     with torch.no_grad():
         reference = model(**batch, output_hidden_states=True).hidden_states
         flashify(model)
-        assert type(model).__name__ == "FlashOmniDebertaModel"
+        assert is_flash(model)
         hidden = model(**batch, output_hidden_states=True).hidden_states
         assert len(hidden) == len(reference) == model.config.num_hidden_layers + 1
         for a, b in zip(hidden, reference):
             assert torch.allclose(a * mask, b * mask, atol=1e-4)
         unflashify(model)
-        assert type(model).__name__ == "OmniDebertaModel"
+        assert not is_flash(model)
         assert torch.equal(model(**batch).last_hidden_state, model(**batch).last_hidden_state)
 
 
@@ -113,3 +113,13 @@ def test_left_padding_is_rejected(processor):
     model = flashify(make_model())
     with pytest.raises(ValueError, match="right padding"):
         model(**batch)
+
+
+def test_save_pretrained_writes_a_plain_checkpoint(processor, tmp_path):
+    batch = make_inputs(processor)["mixed"].to("cuda")
+    model = flashify(make_model())
+    model.save_pretrained(tmp_path)
+    reloaded = transformers.AutoModel.from_pretrained(tmp_path, trust_remote_code=True).to("cuda").eval()
+    assert not is_flash(reloaded) and type(reloaded).__name__ == "OmniDebertaModel"
+    with torch.no_grad():
+        assert torch.allclose(reloaded(**batch).pooler_output, model(**batch).pooler_output, atol=1e-4)
