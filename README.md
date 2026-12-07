@@ -75,6 +75,34 @@ model.config.unpad_inputs = True  # switch back
 ```
 Padded mode expects right padding; packed mode works with any 2D padding mask.
 
+### OmniDeBERTa 🖼️🎙️
+
+[OmniDeBERTa](https://huggingface.co/collections/knowledgator/omnideberta-6b16979f305fbb0d598921eb) encodes text, images and speech in one DeBERTa trunk; image patches use 2-D relative positions in some layers. Its modeling code is loaded from the Hub with `trust_remote_code=True` (`transformers>=5.14`), and FlashDeBERTa switches its attention to the kernels, with the same weights and outputs:
+
+```python
+import torch
+from transformers import AutoProcessor
+from flashdeberta import FlashOmniDebertaModel
+
+name = "knowledgator/OmniDeBERTa-300M-A115M-Embedder"
+processor = AutoProcessor.from_pretrained(name, trust_remote_code=True)
+model = FlashOmniDebertaModel.from_pretrained(name, dtype=torch.bfloat16).to("cuda")
+
+inputs = processor(text=["task: search result | query: a cat on a sofa"], return_tensors="pt").to("cuda")
+embedding = model(**inputs).pooler_output
+```
+
+`FlashOmniDebertaForMaskedLM` (captions and transcripts with `generate`), `FlashOmniDebertaForReplacedTokenDetection`, `FlashOmniDebertaForImageSegmentation` and the usual classification heads load the same way. A model loaded by another library is switched in place with `flashify`, and `unflashify` undoes it:
+
+```python
+from sentence_transformers import SentenceTransformer
+from flashdeberta import flashify
+
+model = flashify(SentenceTransformer("knowledgator/OmniDeBERTa-300M-A115M-Embedder", trust_remote_code=True))
+```
+
+Batches must be padded on the right, as the processor does. The kernels have a backward, so the model also trains, without attention dropout and attention weights. In fp16 the attention scale is applied before the products, because the checkpoints were trained in bf16 and their unscaled scores can exceed the fp16 range.
+
 ### Kernel Tuning ⚙️
 
 FlashDeBERTa ships kernel parameters measured on an RTX 5060 Ti (BF16, head dim 64): the kernels are bound by position-score gathers, so small tiles with a single pipeline stage are fastest. If a configuration does not fit your GPU's shared memory, it is shrunk automatically at launch. You can override the defaults with environment variables:
