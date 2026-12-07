@@ -9,6 +9,17 @@ from .model import (
     FlashDebertaV2ForMaskedLmTraining,
 )
 from .packing import PackedBatch, PaddedBatch, pack_inputs, packed_capacity
+from .omni import (
+    flashify,
+    unflashify,
+    FlashOmniDebertaModel,
+    FlashOmniDebertaForMaskedLM,
+    FlashOmniDebertaForReplacedTokenDetection,
+    FlashOmniDebertaForSequenceClassification,
+    FlashOmniDebertaForTokenClassification,
+    FlashOmniDebertaForQuestionAnswering,
+    FlashOmniDebertaForImageSegmentation,
+)
 
 __all__ = [
     "PackedBatch",
@@ -23,4 +34,13 @@ __all__ = [
     "FlashDebertaV2ForQuestionAnswering",
     "FlashDebertaV2ForMultipleChoice",
     "FlashDebertaV2ForMaskedLmTraining",
+    "flashify",
+    "unflashify",
+    "FlashOmniDebertaModel",
+    "FlashOmniDebertaForMaskedLM",
+    "FlashOmniDebertaForReplacedTokenDetection",
+    "FlashOmniDebertaForSequenceClassification",
+    "FlashOmniDebertaForTokenClassification",
+    "FlashOmniDebertaForQuestionAnswering",
+    "FlashOmniDebertaForImageSegmentation",
 ]
